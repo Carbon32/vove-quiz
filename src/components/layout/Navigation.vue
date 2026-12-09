@@ -120,12 +120,17 @@ watch(locale, (new_language) => {
                     {{ t("navigation.history") }}
                 </RouterLink>
 
-                <RouterLink class="nav-link auth-mobile" to="/auth" @click="close_menu">
+                <RouterLink class="nav-link" to="/contact" @click="close_menu">
+                    {{ t("navigation.contact") }}
+                </RouterLink>
+
+                <RouterLink class="nav-link auth-mobile" :to="auth.is_authenticated ? '/profile' : '/auth'"
+                    @click="close_menu">
                     <UserRoundCheck v-if="auth.is_authenticated" :size="19" :stroke-width="1.8" />
                     <CircleUserRound v-else :size="19" :stroke-width="1.8" />
 
                     <span>
-                        {{ t("navigation.authentication") }}
+                        {{ t(auth.is_authenticated ? "navigation.profile" : "navigation.authentication") }}
                     </span>
                 </RouterLink>
 

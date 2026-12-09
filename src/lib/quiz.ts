@@ -8,8 +8,8 @@ export interface Question {
     correctIndex: number
 }
 
-
-const quiz_api_origin = (import.meta.env.VITE_QUIZ_API_URL || "http://127.0.0.1:8081").replace(/\/$/, "")
+const configured_api_url = window.__APP_CONFIG__?.quizUrl || import.meta.env.VITE_QUIZ_API_URL || ""
+const quiz_api_origin = configured_api_url.replace(/\/$/, "")
 
 export async function quiz_fetch(path: string, user_id: number, init: RequestInit = {}): Promise<Response> {
     const headers = new Headers(init.headers)

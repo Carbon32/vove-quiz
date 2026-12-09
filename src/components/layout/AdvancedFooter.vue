@@ -59,6 +59,7 @@ import FooterDivider from "./FooterDivider.vue";
                     <h3>Navigation</h3>
                     <a href="/">Home</a>
                     <a href="/about">About</a>
+                    <a href="/contact">Contact</a>
                 </div>
 
                 <div class="footer-column">

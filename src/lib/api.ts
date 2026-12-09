@@ -1,4 +1,5 @@
-const api_origin = (import.meta.env.VITE_API_URL || "http://127.0.0.1:8080").replace(/\/$/, "")
+const configured_api_url = window.__APP_CONFIG__?.apiUrl || import.meta.env.VITE_API_URL || ""
+const api_origin = configured_api_url.replace(/\/$/, "")
 
 type token_pair = { access_token: string; refresh_token: string; expires_at?: string }
 let refresh_in_flight: Promise<boolean> | null = null

@@ -2,11 +2,13 @@
     "navigation": {
         "home": "Home",
         "about": "About",
+        "contact": "Contact",
         "login": "Sign in",
         "register": "Create account",
         "authentication": "Authentication",
         "quiz": "Quiz",
         "history": "History",
+        "profile": "Profile",
         "language": "Language"
     },
     "home": {
@@ -20,5 +22,15 @@
         "answer_1": "Torture.",
         "answer_2": "Uf, single-file components are fun.",
         "answer_3": "Another part of an old project, ported it to Java and here we are."
+    },
+    "contact": {
+        "eyebrow": "CONTACT",
+        "title": "Get in touch",
+        "description": "Have a question or feedback? We would be glad to hear from you.",
+        "email_title": "Send us an e-mail",
+        "email_copy": "For general questions, feedback, or anything else, reach us at:",
+        "account_title": "Need account help?",
+        "account_copy": "For sign-in or password issues, visit the account page.",
+        "account_link": "Go to account"
     }
 }

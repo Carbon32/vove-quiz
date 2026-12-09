@@ -267,7 +267,7 @@ async function submit() {
             auth.clear_session()
             throw new Error("Signed in, but your session could not be loaded. Please try again.")
         }
-        router.replace("/")
+        router.replace("/profile")
 
     } catch (error) {
         const message =

@@ -2,11 +2,13 @@
     "navigation": {
         "home": "Inicio",
         "about": "Acerca de",
+        "contact": "Contacto",
         "login": "Iniciar sesión",
         "register": "Crear cuenta",
         "authentication": "Autenticación",
         "quiz": "Cuestionario",
         "history": "Historial",
+        "profile": "Perfil",
         "language": "Idioma"
     },
     "home": {
@@ -20,5 +22,15 @@
         "answer_1": "Tortura.",
         "answer_2": "Uf, los componentes de archivo único son divertidos.",
         "answer_3": "Otra parte de un proyecto antiguo, migrada a Java, y aquí estamos."
+    },
+    "contact": {
+        "eyebrow": "CONTACTO",
+        "title": "Ponte en contacto",
+        "description": "¿Tienes alguna pregunta o sugerencia? Nos encantará escucharte.",
+        "email_title": "Escríbenos",
+        "email_copy": "Para preguntas, sugerencias o cualquier otro asunto, escríbenos a:",
+        "account_title": "¿Necesitas ayuda con tu cuenta?",
+        "account_copy": "Para problemas de inicio de sesión o contraseña, visita tu cuenta.",
+        "account_link": "Ir a la cuenta"
     }
 }

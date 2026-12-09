@@ -10,11 +10,13 @@ import Actions from "./pages/Actions.vue"
 import PasswordRecovery from "./pages/PasswordRecovery.vue"
 import Quiz from "./pages/Quiz.vue"
 import History from "./pages/History.vue"
+import Contact from "./pages/Contact.vue"
 
 const routes = [
     { path: "/", component: Home },
     { path: "/auth", component: Auth },
     { path: "/about", component: About },
+    { path: "/contact", component: Contact },
     { path: "/:pathMatch(.*)*", component: NotFound },
 
     { path: "/quiz", component: Quiz },
