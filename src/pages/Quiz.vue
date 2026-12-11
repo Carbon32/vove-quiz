@@ -12,6 +12,8 @@ Go there and search for the theme and you should get them
 
 */
 
+const slow_mode = true
+
 const images: Record<string, string> = {
     "Technology": "/bubbles/computer.png",
     "History": "/bubbles/history.png",
@@ -353,7 +355,10 @@ function get_category_image(category: string) {
 <template>
     <div class="app-root">
         <Transition name="page" mode="out-in">
-            <div v-if="is_loading" key="loading" class="notice">Loading quiz...</div>
+            <div v-if="is_loading" key="loading" class="notice">
+                <span v-if="!slow_mode">Loading quiz...</span>
+                <span v-else>Loading quiz... (the host is running slowly, so it may take a while)</span>
+            </div>
             <div v-else-if="!in_lesson" key="map" class="map-view" :class="{ leaving: leaving_map }">
                 <Transition name="category" mode="out-in">
                     <div v-if="!selected_group" key="category-groups" class="category-screen animate">
