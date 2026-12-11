@@ -52,6 +52,12 @@ const is_loading = ref(true)
 const is_starting = ref(false)
 const is_saving = ref(false)
 const error_message = ref("")
+const categories_cache_prefix = "vove-quiz:categories:"
+const question_cache = new Map<string, Question[]>()
+const question_requests = new Map<string, Promise<Question[]>>()
+const history_save_requests = new Map<string, Promise<boolean>>()
+const saved_history_signatures = new Set<string>()
+let active_history_saves = 0
 
 const category_groups = computed<CategoryGroup[]>(() => {
     const groups = configured_category_groups.map(group => ({
@@ -79,13 +85,63 @@ function require_user_id(): number {
     return user_id.value
 }
 
-async function load_categories() {
-    const response = await quiz_fetch("/api/quiz/categories", require_user_id())
+async function load_categories(): Promise<string[]> {
+    const id = require_user_id()
+    const response = await quiz_fetch("/api/quiz/categories", id)
     const data = await read_response<string[]>(response)
     if (!response.ok) throw new Error(response_error(data, "Could not load quiz categories."))
     categories.value = data
-    console.log(data)
+    try {
+        sessionStorage.setItem(`${categories_cache_prefix}${id}`, JSON.stringify(data))
+    } catch {
 
+    }
+    return data
+}
+
+function get_cached_categories(id: number): string[] | null {
+    try {
+        const raw = sessionStorage.getItem(`${categories_cache_prefix}${id}`)
+        if (!raw) return null
+        const parsed: unknown = JSON.parse(raw)
+        return Array.isArray(parsed) && parsed.every(value => typeof value === "string")
+            ? parsed
+            : null
+    } catch {
+        return null
+    }
+}
+
+function get_category_questions(category: string): Promise<Question[]> {
+    const id = require_user_id()
+    const key = `${id}:${category}`
+    const cached = question_cache.get(key)
+    if (cached) return Promise.resolve(cached)
+
+    const pending = question_requests.get(key)
+    if (pending) return pending
+
+    const request = (async () => {
+        const response = await quiz_fetch("/api/quiz/questions", id, {
+            method: "POST",
+            body: JSON.stringify({ user_id: id, category }),
+        })
+        const data = await read_response<Question[]>(response)
+        if (!response.ok) throw new Error(response_error(data, "Could not load questions for this category."))
+        if (!Array.isArray(data)) throw new Error("The quiz returned an invalid question list.")
+        question_cache.set(key, data)
+        return data
+    })()
+
+    question_requests.set(key, request)
+    void request.finally(() => question_requests.delete(key)).catch(() => undefined)
+    return request
+}
+
+function prefetch_group_questions(group: CategoryGroup) {
+    for (const category of group.categories) {
+        void get_category_questions(category).catch(() => undefined)
+    }
 }
 
 onMounted(async () => {
@@ -94,6 +150,17 @@ onMounted(async () => {
         error_message.value = "Sign in to use the quiz."
         return
     }
+
+    const cached_categories = get_cached_categories(require_user_id())
+    if (cached_categories) {
+        categories.value = cached_categories
+        is_loading.value = false
+        void load_categories().catch(error => {
+            console.warn("Could not refresh cached quiz categories:", error)
+        })
+        return
+    }
+
     try {
         await load_categories()
     } catch (error) {
@@ -124,6 +191,7 @@ function handle_pagehide() {
 
 function open_group(group: CategoryGroup) {
     clicked_category.value = group.name
+    prefetch_group_questions(group)
     window.setTimeout(() => {
         selected_group.value = group
         clicked_category.value = ""
@@ -166,15 +234,7 @@ async function start_lesson(category: string) {
     is_starting.value = true
     error_message.value = ""
     try {
-        const response = await quiz_fetch("/api/quiz/questions", require_user_id(), {
-            method: "POST",
-            body: JSON.stringify({
-                user_id: require_user_id(), category
-            }),
-        })
-
-        const data = await read_response<Question[]>(response)
-        if (!response.ok) throw new Error(response_error(data, "Could not load questions for this category."))
+        const data = await get_category_questions(category)
         if (!data.length) throw new Error("There are no questions in this category yet.")
 
         current_category.value = category
@@ -183,7 +243,10 @@ async function start_lesson(category: string) {
         lesson_questions.value.forEach(shuffle_options)
         current_index.value = 0
         current_attempt_id.value = crypto.randomUUID()
-        window.setTimeout(() => { in_lesson.value = true; selected_group.value = null; clicked_category.value = ""; leaving_map.value = false }, 550)
+        in_lesson.value = true
+        selected_group.value = null
+        clicked_category.value = ""
+        leaving_map.value = false
     } catch (error) {
         error_message.value = error instanceof Error ? error.message : "Could not start this lesson."
         leaving_map.value = false
@@ -197,29 +260,45 @@ async function save_current_lesson_history(keepalive = false, include_unanswered
     const answered = lesson_questions.value.filter(question => question.answer).length
     if (!current_attempt_id.value || !lesson_questions.value.length) return true
     if (!answered && !include_unanswered) return true
-    is_saving.value = true
+    const payload = {
+        user_id: require_user_id(),
+        attempt_id: current_attempt_id.value,
+        category: current_category.value,
+        total_questions: lesson_questions.value.length,
+        correct_questions: correct_count.value,
+        wrong_questions: wrong_count.value,
+    }
+    const signature = JSON.stringify(payload)
+    if (saved_history_signatures.has(signature)) return true
+    const pending = history_save_requests.get(signature)
+    if (pending) return pending
 
+    active_history_saves++
+    is_saving.value = true
+    const request = (async () => {
+        try {
+            const response = await quiz_fetch("/api/quiz/history", payload.user_id, {
+                method: "PUT",
+                keepalive,
+                body: JSON.stringify(payload),
+            })
+            const saved = await read_response(response)
+            if (!response.ok) throw new Error(response_error(saved, "Could not save quiz history."))
+            saved_history_signatures.add(signature)
+            return true
+        } catch (error) {
+            error_message.value = error instanceof Error ? error.message : "Could not save quiz history."
+            return false
+        } finally {
+            active_history_saves--
+            is_saving.value = active_history_saves > 0
+        }
+    })()
+    history_save_requests.set(signature, request)
     try {
-        const response = await quiz_fetch("/api/quiz/history", require_user_id(), {
-            method: "PUT",
-            keepalive,
-            body: JSON.stringify({
-                user_id: require_user_id(),
-                attempt_id: current_attempt_id.value,
-                category: current_category.value,
-                total_questions: lesson_questions.value.length,
-                correct_questions: correct_count.value,
-                wrong_questions: wrong_count.value,
-            }),
-        })
-        const saved = await read_response(response)
-        if (!response.ok) throw new Error(response_error(saved, "Could not save quiz history."))
-        return true
-    } catch (error) {
-        error_message.value = error instanceof Error ? error.message : "Could not save quiz history."
-        return false
+        return await request
     } finally {
-        is_saving.value = false
+        history_save_requests.delete(signature)
     }
 }
 
@@ -241,19 +320,19 @@ async function restart_lesson() {
     current_attempt_id.value = crypto.randomUUID()
 }
 
-async function exit_lesson() {
-    let saved = await save_current_lesson_history(false, true)
-    if (!saved) saved = await save_current_lesson_history(true, true)
-    if (!saved) return
+function exit_lesson() {
+    if (current_attempt_id.value) {
+        void save_current_lesson_history(true, true)
+        current_attempt_id.value = ""
+    }
     in_lesson.value = false
     selected_group.value = null
     current_index.value = 0
-    current_attempt_id.value = ""
 }
 
 async function next_question() {
     if (current_index.value < filtered_questions.value.length - 1) current_index.value++
-    else await exit_lesson()
+    else exit_lesson()
 }
 
 function get_option_class(index: number) {
@@ -281,6 +360,7 @@ function get_category_image(category: string) {
                         <h1 class="title">Choose a category</h1>
                         <p class="subtitle">Select a group to get started</p>
                         <p v-if="error_message" class="error-message">{{ error_message }}</p>
+                        <p v-if="is_saving" class="save-status" role="status">Saving lesson results...</p>
                         <p v-if="!categories.length" class="subtitle">No quiz categories are available yet.</p>
                         <div v-for="(group, index) in category_groups" :key="group.name" class="bubble-item"
                             :style="{ marginLeft: index % 2 === 0 ? '0px' : '120px', animationDelay: `${index * 0.08}s` }">
@@ -306,6 +386,10 @@ function get_category_image(category: string) {
                         </p>
                     </div>
                 </Transition>
+                <div v-if="is_starting" class="start-overlay" role="status" aria-live="polite">
+                    <span class="start-spinner" aria-hidden="true"></span>
+                    <span>Loading {{ clicked_category }} lesson...</span>
+                </div>
             </div>
             <div v-else key="lesson" class="lesson-view">
                 <header class="lesson-header">
@@ -445,6 +529,43 @@ function get_category_image(category: string) {
     flex-direction: column;
     align-items: center;
     padding: 48px 20px 80px;
+}
+
+.start-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 20;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    padding: 24px;
+    background: rgb(8 10 14 / 58%);
+    color: #eee;
+    font-size: 13px;
+    backdrop-filter: blur(4px);
+}
+
+.start-spinner {
+    width: 18px;
+    height: 18px;
+    flex: 0 0 auto;
+    border: 2px solid rgb(255 255 255 / 25%);
+    border-top-color: #eee;
+    border-radius: 50%;
+    animation: quiz-spin .7s linear infinite;
+}
+
+@keyframes quiz-spin {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+.save-status {
+    margin: -15px 0 25px;
+    color: #808996;
+    font-size: 11px;
 }
 
 .category-screen {
