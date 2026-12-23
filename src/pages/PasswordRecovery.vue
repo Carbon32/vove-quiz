@@ -1,14 +1,8 @@
 <script setup lang="ts">
-import { computed, ref } from "vue"
-import { useRoute } from "vue-router"
+import { ref } from "vue"
 import { api_fetch, read_response, response_error } from "../lib/api"
 
-const route = useRoute()
-const is_reset = computed(() => route.path === "/reset_password")
 const email = ref("")
-const token = ref(typeof route.query.token === "string" ? route.query.token : "")
-const password = ref("")
-const confirmation = ref("")
 const loading = ref(false)
 const message = ref("")
 const error = ref("")
@@ -16,27 +10,30 @@ const error = ref("")
 async function submit_form() {
     error.value = ""
     message.value = ""
-    if (is_reset.value && password.value !== confirmation.value) {
-        error.value = "The passwords do not match."
-        return
-    }
     loading.value = true
+
     try {
-        const response = await api_fetch(is_reset.value ? "/password/reset" : "/password/forgot", {
+        const response = await api_fetch("/password/forgot", {
             method: "POST",
-            body: JSON.stringify(is_reset.value
-                ? { token: token.value, new_password: password.value }
-                : { email: email.value.trim() }),
+            body: JSON.stringify({
+                email: email.value.trim(),
+            }),
         })
+
         const data = await read_response(response)
-        if (!response.ok) throw new Error(response_error(data, "Could not process your request."))
-        message.value = response_error(data, is_reset.value ? "Password updated. You can sign in now." : "If that account exists, a reset link has been sent.")
-        if (is_reset.value) {
-            password.value = ""
-            confirmation.value = ""
+
+        if (!response.ok) {
+            throw new Error(response_error(data, "Could not process your request."))
         }
+
+        message.value = response_error(
+            data,
+            "If that account exists, a reset link has been sent."
+        )
     } catch (cause) {
-        error.value = cause instanceof Error ? cause.message : "Could not connect to the server."
+        error.value = cause instanceof Error
+            ? cause.message
+            : "Could not connect to the server."
     } finally {
         loading.value = false
     }
@@ -47,29 +44,40 @@ async function submit_form() {
     <main class="recovery-page animate">
         <section class="recovery-card">
             <span class="eyebrow">ACCOUNT SECURITY</span>
-            <h1>{{ is_reset ? "Choose a new password" : "Reset your password" }}</h1>
-            <p>{{ is_reset ? "Choose a new password with at least 8 characters." :
-                "Enter your account e-mail. If it matches an account, we'll send a one-time reset link." }}</p>
+
+            <h1>Forgot your password?</h1>
+
+            <p v-if="!message">
+                Enter your account e-mail. If it matches an account,
+                we'll send a one-time reset link.
+            </p>
+
             <form v-if="!message" @submit.prevent="submit_form">
-                <label v-if="!is_reset">E-mail address<input v-model="email" type="email" autocomplete="email"
-                        required /></label>
-                <template v-else>
-                    <p v-if="!token" class="error">This reset link is missing its token. Request another reset link.</p>
-                    <label>New password<input v-model="password" type="password" autocomplete="new-password"
-                            minlength="8" maxlength="72" required /></label>
-                    <label>Confirm new password<input v-model="confirmation" type="password" autocomplete="new-password"
-                            minlength="8" maxlength="72" required /></label>
-                </template>
-                <p v-if="error" class="error" role="alert">{{ error }}</p>
-                <button class="action-button" type="submit" :disabled="loading || (is_reset && !token)">{{ loading ?
-                    "Please wait..." :
-                    (is_reset ? "Update password" : "Send reset link") }}</button>
+                <label>
+                    E-mail address
+                    <input v-model="email" type="email" autocomplete="email" required />
+                </label>
+
+                <p v-if="error" class="error" role="alert">
+                    {{ error }}
+                </p>
+
+                <button class="action-button" type="submit" :disabled="loading">
+                    {{ loading ? "Please wait..." : "Send reset link" }}
+                </button>
             </form>
-            <p v-if="message" class="success" role="status">{{ message }}</p>
-            <RouterLink class="action-link" to="/auth">Back to sign in</RouterLink>
+
+            <p v-if="message" class="success" role="status">
+                {{ message }}
+            </p>
+
+            <RouterLink class="action-link" to="/auth">
+                Back to sign in
+            </RouterLink>
         </section>
     </main>
 </template>
+
 
 <style scoped>
 .recovery-page {

@@ -6,7 +6,6 @@ import Auth from "./pages/Auth.vue"
 import Terms from "./pages/Terms.vue"
 import Privacy from "./pages/Privacy.vue"
 import Profile from "./pages/Profile.vue"
-import Actions from "./pages/Actions.vue"
 import PasswordRecovery from "./pages/PasswordRecovery.vue"
 import Quiz from "./pages/Quiz.vue"
 import History from "./pages/History.vue"
@@ -23,11 +22,7 @@ const routes = [
     { path: "/history", component: History },
 
     { path: "/profile", component: Profile },
-    { path: "/confirm", component: Actions },
-    { path: "/verify_email", component: Actions },
-    { path: "/confirm_email", component: Actions },
     { path: "/forgot_password", component: PasswordRecovery },
-    { path: "/reset_password", component: PasswordRecovery },
 
     { path: "/terms", component: Terms },
     { path: "/privacy", component: Privacy },
