@@ -142,4 +142,20 @@ Ensure that any required desktop build dependencies are installed before running
 
 ---
 
+## Running with Docker
+
+If you prefer Docker, the project includes a dedicated script for running the application in a containerized environment.
+
+Execute:
+
+```bash
+bash docker.sh
+```
+
+Before doing so, make sure Docker is installed and running and that the required environment configuration is in place or you can modify the integrated workflow and publish your container on Docker Hub Container Image Library.
+
+For Docker-specific configuration options, refer to `docker.env.example`.
+
+---
+
 *Vove Quiz provides a ready-to-configure frontend for Gopher Auth and Duke Quiz, combining authentication, account management, localization, and multi-platform support in a single Vue.js and TypeScript application with an interactive quiz system being available to all users.*
